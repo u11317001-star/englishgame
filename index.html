@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>互動動物英文測驗</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        body { font-family: sans-serif; text-align: center; background-color: #f0f4f8; padding: 20px; }
+        #game-box { max-width: 500px; margin: auto; background: white; padding: 20px; border-radius: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        #target-image { width: 250px; height: 250px; border: 4px solid #eee; border-radius: 15px; margin: 15px 0; object-fit: cover; }
+        #reader { width: 100%; border-radius: 10px; overflow: hidden; margin-top: 15px; }
+        .score { font-size: 22px; color: #333; font-weight: bold; }
+        button { padding: 12px 25px; font-size: 18px; cursor: pointer; border: none; border-radius: 8px; color: white; transition: 0.3s; }
+        #start-btn { background: #3498db; }
+        #replay-btn { background: #27ae60; margin: 10px; }
+        .msg { font-size: 20px; margin: 15px; min-height: 1.5em; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="game-box">
+    <h1>🦁 動物英文測驗</h1>
+    <div class="score">得分：<span id="score-val">0</span> / 10</div>
+    <div id="msg" class="msg">準備好挑戰了嗎？</div>
+
+    <div id="quiz-area" style="display:none;">
+        <img id="target-image" src="" alt="圖片載入中...">
+        <br>
+        <button id="replay-btn">🔊 聽發音 (Listen)</button>
+        <p>請掃描這隻動物的卡片 QR Code</p>
+    </div>
+
+    <div id="reader" style="display:none;"></div>
+    <br>
+    <button id="start-btn">開始遊戲</button>
+</div>
+
+<audio id="audio-player"></audio>
+
+<script>
+    const animals = [
+        { id: "1", name: "Dog" }, { id: "2", name: "Cat" },
+        { id: "3", name: "Cow" }, { id: "4", name: "Sheep" }
+    ];
+
+    let currentTask = null;
+    let score = 0;
+    let questionCount = 0;
+
+    const html5QrCode = new Html5Qrcode("reader");
+    const startBtn = document.getElementById('start-btn');
+    const replayBtn = document.getElementById('replay-btn');
+    const msgDiv = document.getElementById('msg');
+    const scoreSpan = document.getElementById('score-val');
+    const targetImg = document.getElementById('target-image');
+    const audioPlayer = document.getElementById('audio-player');
+
+    // 啟動遊戲
+    startBtn.onclick = () => {
+        score = 0;
+        questionCount = 0;
+        scoreSpan.innerText = score;
+        startBtn.style.display = 'none';
+        document.getElementById('quiz-area').style.display = 'block';
+        document.getElementById('reader').style.display = 'block';
+        
+        startScanner();
+        nextQuestion();
+    };
+
+    // 播放音效函數（自動嘗試不同副檔名）
+    function playAnimalSound(id) {
+        // 先嘗試最可能的路徑
+        const paths = [
+            `assets/audio/${id}.mp3`,
+            `assets/audio/${id}.mp3.mp3`
+        ];
+        
+        let index = 0;
+        const tryPlay = () => {
+            if (index >= paths.length) return;
+            audioPlayer.src = paths[index];
+            audioPlayer.play().catch(() => {
+                index++;
+                tryPlay();
+            });
+        };
+        tryPlay();
+    }
+
+    // 切換下一題（自動嘗試不同副檔名）
+    function nextQuestion() {
+        if (questionCount >= 10) {
+            msgDiv.innerText = `測驗結束！總分：${score}`;
+            return;
+        }
+        questionCount++;
+        currentTask = animals[Math.floor(Math.random() * animals.length)];
+        
+        // 圖片自動修復邏輯
+        const imgPaths = [`assets/images/${currentTask.id}.png`, `assets/images/${currentTask.id}.png.png` ];
+        let imgIdx = 0;
+        targetImg.src = imgPaths[0];
+        targetImg.onerror = () => {
+            imgIdx++;
+            if(imgIdx < imgPaths.length) targetImg.src = imgPaths[imgIdx];
+        };
+
+        msgDiv.innerText = `第 ${questionCount} 題：找出正確的動物！`;
+        setTimeout(() => playAnimalSound(currentTask.id), 500);
+    }
+
+    replayBtn.onclick = () => playAnimalSound(currentTask.id);
+
+    function startScanner() {
+        html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 }, onScanSuccess);
+    }
+
+    function onScanSuccess(decodedText) {
+        if (decodedText.trim() === currentTask.id) {
+            score++;
+            scoreSpan.innerText = score;
+            msgDiv.innerText = "🌟 正確！太強了！";
+            msgDiv.style.color = "green";
+            playAnimalSound(currentTask.id);
+
+            html5QrCode.pause();
+            setTimeout(() => {
+                html5QrCode.resume();
+                nextQuestion();
+            }, 2000);
+        } else {
+            msgDiv.innerText = "❌ 找錯了，再試一次！";
+            msgDiv.style.color = "red";
+        }
+    }
+</script>
+</body>
+</html>
